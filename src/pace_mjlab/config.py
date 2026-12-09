@@ -97,7 +97,7 @@ def aliengo_pace_cfg() -> PaceCfg:
         data_dir="aliengo_sim/chirp_data.pt",
         joint_order=list(JOINT_ORDER),
         bounds_params=bounds,
-        # position limits from the URDF (Unitree aliengo const.xacro), the same values as the bundled MJCF
+        # position limits from the URDF (Unitree aliengo const.xacro); hip and calf match the MJCF, thigh is unlimited
         joint_limits={
             ".*_hip_joint": (math.radians(-70.0), math.radians(70.0)),
             ".*_thigh_joint": (math.radians(-120.0), math.radians(240.0)),
@@ -125,7 +125,7 @@ def aliengo_pace_cfg() -> PaceCfg:
                 ]
             ),
         ),
-        # ground truth for synthetic data, different from the MJCF defaults (armature 0.01, frictionloss 0.1)
+        # ground truth for synthetic data, different from the MJCF defaults (armature 0.011/0.017, frictionloss 0.1)
         synthetic=SyntheticParamsCfg(
             armature=0.02,
             viscous_friction=0.5,

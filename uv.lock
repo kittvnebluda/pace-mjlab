@@ -2030,6 +2030,7 @@ dependencies = [
     { name = "matplotlib" },
     { name = "mjlab" },
     { name = "tensorboard" },
+    { name = "unitree-aliengo-mjlab" },
 ]
 
 [package.optional-dependencies]
@@ -2061,6 +2062,7 @@ requires-dist = [
     { name = "torch", marker = "sys_platform == 'darwin' and extra == 'cu130'", specifier = ">=2.7.0" },
     { name = "torch", marker = "sys_platform != 'darwin' and extra == 'cpu'", specifier = ">=2.7.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "pace-mjlab", extra = "cpu" } },
     { name = "torch", marker = "sys_platform != 'darwin' and extra == 'cu130'", specifier = ">=2.7.0", index = "https://download.pytorch.org/whl/cu130", conflict = { package = "pace-mjlab", extra = "cu130" } },
+    { name = "unitree-aliengo-mjlab", specifier = ">=1.0.2" },
 ]
 provides-extras = ["cu130", "cpu"]
 
@@ -3157,6 +3159,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/3c/83/4008dff806dc894fc0422017316982d3f14709046bcb0dfa720cb64501aa/tyro-1.0.16.tar.gz", hash = "sha256:edf23c9c3eecba5a2b5af152df8f34a723b689a001ff5b7311f93eff1893a636", size = 603382, upload-time = "2026-08-23T01:19:26.643Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/23/d9/ea12ca0392c9eaeff7421efcc665f350dbc2ef30a113ee13c7afea21cf37/tyro-1.0.16-py3-none-any.whl", hash = "sha256:2f9087196113699647190459a12b6b4f2784dd0703c50ab1f7bf0f85a3a794ea", size = 216925, upload-time = "2026-08-23T01:19:25.168Z" },
+]
+
+[[package]]
+name = "unitree-aliengo-mjlab"
+version = "1.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mjlab" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3e/7d/a86195579c668db867dc79270c87944fea51c713d4770ee3de0d04aa75d7/unitree_aliengo_mjlab-1.0.2.tar.gz", hash = "sha256:1508d321f66d720d65c93a1ed72ffa6e3f11c646531911902772d2ff1a637c3e", size = 1109690, upload-time = "2026-12-08T10:30:01.016Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1e/e7/4bc008bc017370303f47cc338ef45b2ae94beb38cff68add69d53e13a385/unitree_aliengo_mjlab-1.0.2-py3-none-any.whl", hash = "sha256:39689eebf11adfb83f13fa110c0a4f3ca0a6610e12645b758d083da0bb32e29e", size = 1109133, upload-time = "2026-12-08T10:29:59.545Z" },
 ]
 
 [[package]]

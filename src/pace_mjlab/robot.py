@@ -5,11 +5,9 @@
 
 import mujoco
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
+from unitree_aliengo_mjlab.unitree_aliengo.aliengo_constants import ALIENGO_XML
 
-from pace_mjlab import ASSETS_DIR
 from pace_mjlab.actuator import PaceDcMotorEnvelopeCfg
-
-ALIENGO_XML = ASSETS_DIR / "unitree_aliengo" / "aliengo.xml"
 
 JOINT_ORDER = [
     "FR_hip_joint",
