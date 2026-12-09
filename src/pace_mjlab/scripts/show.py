@@ -34,6 +34,7 @@ def main() -> None:
     args = tyro.cli(Args)
     cfg = aliengo_pace_cfg()
     run = args.run
+
     if run is None:
         log_dir = PROJECT_ROOT / "logs" / "pace" / cfg.robot_name
         if args.stage == 2:
@@ -50,6 +51,7 @@ def main() -> None:
     joint_order = cfg.joint_order
     n = len(joint_order)
     groups = list(cfg.envelope.groups)
+
     if params.numel() == 4 * n + 1:
         print(f"{'joint':16s} {'armature':>10s} {'viscous':>10s} {'coulomb':>10s} {'bias':>10s}")
         for j, name in enumerate(joint_order):
@@ -59,8 +61,10 @@ def main() -> None:
             )
         delay = params[4 * n].item()
         print(f"delay {delay:.3f} ({int(delay)} steps applied)")
+
     elif params.numel() == 2 * len(groups):
         for g, name in enumerate(groups):
             print(f"{name:6s} c_omega {params[g]:.4f} V s/rad, c_tau {params[len(groups) + g]:.4f} V/(N m)")
+
     else:
         raise ValueError(f"{mean_file} has {params.numel()} values, expected {4 * n + 1} or {2 * len(groups)}")

@@ -10,7 +10,6 @@ from pace_mjlab import ASSETS_DIR
 from pace_mjlab.actuator import PaceDcMotorEnvelopeCfg
 
 ALIENGO_XML = ASSETS_DIR / "unitree_aliengo" / "aliengo.xml"
-"""Byte-identical to pace-sim2real's bundled MJCF (and lorl_mjlab's)."""
 
 JOINT_ORDER = [
     "FR_hip_joint",

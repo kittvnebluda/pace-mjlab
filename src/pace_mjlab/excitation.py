@@ -9,7 +9,6 @@ from torch import pi
 
 def chirp(t: torch.Tensor, f0: float, f1: float, duration: float) -> torch.Tensor:
     """Linear chirp from f0 to f1 [Hz] over duration [s], shape of ``t``."""
-    # Linear chirp: phase = 2*pi*(f0*t + (f1-f0)/(2*duration)*t^2)
     phase = 2 * pi * (f0 * t + ((f1 - f0) / (2 * duration)) * t**2)
     return torch.sin(phase)
 

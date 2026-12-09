@@ -1,10 +1,7 @@
 # Author: Grigorii Sizikov
 # Licensed under the Apache License 2.0
 
-"""Minimal manager-based env for PACE: joint position targets in, no rewards, terminations or observations.
-
-``ManagerBasedRlEnv.step`` keeps the same order as Isaac Lab's: action -> actuator -> physics step -> state.
-"""
+"""Minimal manager-based env for PACE."""
 
 import torch
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
@@ -26,7 +23,6 @@ def make_sim_cfg() -> SimulationCfg:
             iterations=100,
             tolerance=1e-6,  # Newton's default; mjlab's is 1e-8
             ls_iterations=50,
-            ccd_iterations=35,  # Newton's default; mjlab's is 50 (unused, no contacts)
             cone="pyramidal",
             impratio=1.0,
         ),
@@ -37,14 +33,13 @@ def make_env_cfg(num_envs: int) -> ManagerBasedRlEnvCfg:
     return ManagerBasedRlEnvCfg(
         decimation=1,
         scene=SceneCfg(num_envs=num_envs, env_spacing=2.5, entities={"robot": get_aliengo_robot_cfg()}),
-        # actions = absolute joint position targets
         actions={
             "joint_pos": JointPositionActionCfg(
                 entity_name="robot", actuator_names=(".*",), scale=1.0, use_default_offset=False
             )
         },
         sim=make_sim_cfg(),
-        episode_length_s=99999.0,  # long episodes
+        episode_length_s=99999.0,
     )
 
 

@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     from mjlab.envs import ManagerBasedRlEnv
 
 JOINT_PROPERTY_FIELDS = ("dof_armature", "dof_damping", "dof_frictionloss")
-"""Model fields that need one value per env (``Simulation.expand_model_fields``)."""
 
 
 def write_joint_properties_to_sim(

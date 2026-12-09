@@ -1,7 +1,7 @@
 # Author: Grigorii Sizikov
 # Licensed under the Apache License 2.0
 
-"""PACE settings for the Aliengo, the same values as pace-sim2real's ``Isaac-Pace-Aliengo-v0``."""
+"""PACE settings."""
 
 import math
 from dataclasses import dataclass, field
@@ -84,7 +84,7 @@ class PaceCfg:
 
 
 def aliengo_pace_cfg() -> PaceCfg:
-    bounds = torch.zeros((49, 2))  # 12 + 12 + 12 + 12 + 1 = 49 parameters to optimize
+    bounds = torch.zeros((49, 2))  # 12 * 4 + 1 = 49 parameters to optimize
     bounds[:12, 0] = 1e-4
     bounds[:12, 1] = 0.1  # armature between 1e-4 - 0.1 [kg m^2]
     bounds[12:24, 1] = 2.0  # dof_damping between 0.0 - 2.0 [N m s/rad]

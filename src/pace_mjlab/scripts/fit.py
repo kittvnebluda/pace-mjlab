@@ -64,13 +64,16 @@ def main() -> None:
         data_file = PROJECT_ROOT / "data" / cfg.envelope.data_dir
         log_dir = PROJECT_ROOT / "logs" / "pace" / cfg.robot_name / "stage2"
         tau_weight = cfg.envelope.lam
+
     if args.data is not None:
         data_file = args.data
+
     print(f"[INFO]: Fitting {data_file}")
 
     data = torch.load(data_file)
     if list(data.get("joint_order", joint_order)) != joint_order:
         raise ValueError(f"{data_file} has joint order {data['joint_order']}, expected {joint_order}")
+
     time_data = data["time"].to(device)
     target_dof_pos = data["des_dof_pos"].to(device)
     measured_dof_pos = data["dof_pos"].to(device)
@@ -131,7 +134,3 @@ def main() -> None:
                 opt.update_simulator(env, robot, sim_joint_ids, initial_dof_pos)
     opt.close()
     env.close()
-
-
-if __name__ == "__main__":
-    main()
