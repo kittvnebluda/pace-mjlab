@@ -2,6 +2,11 @@
 sync:
 	uv sync --extra cu130 --group dev
 
+# NVIDIA drivers older than 580 (CUDA 12.8)
+.PHONY: sync-cu128
+sync-cu128:
+	uv sync --extra cu128 --group dev
+
 .PHONY: sync-cpu
 sync-cpu:
 	uv sync --extra cpu --group dev

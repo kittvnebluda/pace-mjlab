@@ -25,6 +25,8 @@ build-backend = "uv_build"
 
 [project.optional-dependencies]
 cu130 = ["torch>=2.7.0"]
+# NVIDIA drivers older than 580 (CUDA 12.8): torch and warp built for CUDA 12
+cu128 = ["torch>=2.7.0", "warp-lang==1.18.0"]
 cpu = ["torch>=2.7.0"]
 
 [tool.pyright]
@@ -49,7 +51,7 @@ include = ["src", "tests"]
 exclude = ["typings"]
 
 [tool.uv]
-conflicts = [[{ extra = "cu130" }, { extra = "cpu" }]]
+conflicts = [[{ extra = "cu130" }, { extra = "cu128" }, { extra = "cpu" }]]
 required-environments = [
     "sys_platform == 'darwin' and platform_machine == 'arm64'",
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
@@ -61,6 +63,11 @@ url = "https://download.pytorch.org/whl/cu130"
 explicit = true
 
 [[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
@@ -68,7 +75,11 @@ explicit = true
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cu130", extra = "cu130", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu128", extra = "cu128", marker = "sys_platform != 'darwin'" },
     { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+]
+warp-lang = [
+    { url = "https://github.com/NVIDIA/warp/releases/download/v1.18.0/warp_lang-1.18.0+cu12-py3-none-manylinux_2_28_x86_64.whl", extra = "cu128", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
 ]
 
 [dependency-groups]
