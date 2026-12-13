@@ -5,6 +5,7 @@
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Literal
 
 import matplotlib.pyplot as plt
@@ -167,6 +168,30 @@ def report_envelope_coverage(
     print("  speeds in rad/s; corner: speed above which the torque-speed line is below the effort limit")
 
 
+def plot_trajectories(
+    t: torch.Tensor, position: torch.Tensor, target: torch.Tensor, joint_order: list[str], plot_dir: Path
+) -> None:
+    """Plot each joint's encoder-frame position against its target, save it to ``plot_dir/<joint>.png`` and show it.
+
+    ``position`` and ``target`` have shape (num_steps, len(joint_order)).
+    """
+    plot_dir.mkdir(parents=True, exist_ok=True)
+    time = t.cpu().numpy()
+    for i, name in enumerate(joint_order):
+        plt.figure()
+        plt.plot(time, position[:, i].cpu().numpy(), label=f"{name} pos")
+        plt.plot(time, target[:, i].cpu().numpy(), label=f"{name} target", linestyle="dashed")
+        plt.title(f"Joint {name} Trajectory")
+        plt.xlabel("Time [s]")
+        plt.ylabel("Joint position [rad]")
+        plt.grid()
+        plt.legend()
+        plt.tight_layout()
+        plt.savefig(plot_dir / f"{name}.png")
+        plt.show()
+    print(f"[INFO]: Saved plots to {plot_dir}")
+
+
 def main() -> None:
     args = tyro.cli(Args)
     cfg = aliengo_pace_cfg()
@@ -246,19 +271,5 @@ def main() -> None:
     )
     print(f"[INFO]: Saved {data_dir / f'{args.excitation}_data.pt'}")
 
-    for i in range(num_joints):
-        plt.figure()
-        plt.plot(t.cpu().numpy(), pos_buffer[:, i].cpu().numpy(), label=f"{joint_order[i]} pos")
-        plt.plot(
-            t.cpu().numpy(),
-            target_pos_buffer[:, i].cpu().numpy(),
-            label=f"{joint_order[i]} target",
-            linestyle="dashed",
-        )
-        plt.title(f"Joint {joint_order[i]} Trajectory")
-        plt.xlabel("Time [s]")
-        plt.ylabel("Joint position [rad]")
-        plt.grid()
-        plt.legend()
-        plt.tight_layout()
-        plt.show()
+    plot_path = PROJECT_ROOT / "logs" / "data_collection" / cfg.robot_name / args.excitation
+    plot_trajectories(t, pos_buffer, target_pos_buffer, joint_order, plot_path)
