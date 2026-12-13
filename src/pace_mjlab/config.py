@@ -83,6 +83,15 @@ class PaceCfg:
     cmaes: CMAESOptimizerCfg = field(default_factory=CMAESOptimizerCfg)
 
 
+def mirrored_legs(right_leg: list[float]) -> list[float]:
+    """Per-joint values in ``JOINT_ORDER`` from one right leg's [hip, thigh, calf], mirrored on the left legs."""
+    by_type: dict[str, float] = dict(zip(("hip", "thigh", "calf"), right_leg, strict=True))
+    return [
+        -by_type["hip"] if joint[1] == "L" and joint.endswith("_hip_joint") else by_type[joint.split("_")[1]]
+        for joint in JOINT_ORDER
+    ]
+
+
 def aliengo_pace_cfg() -> PaceCfg:
     bounds = torch.zeros((49, 2))  # 12 * 4 + 1 = 49 parameters to optimize
     bounds[:12, 0] = 1e-4
