@@ -7,10 +7,13 @@ wheels/
 *.egg-info
 typings
 
-# Virtual environments
+# Virtual environment
 .venv
 
-# Data and logs, as in pace-sim2real
+# Data and logs
 data/
 logs/
 MUJOCO_LOG.TXT
+
+# Local stuff
+.envrc
