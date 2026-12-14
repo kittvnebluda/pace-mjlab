@@ -44,8 +44,8 @@ make sync-cpu  # CPU
 (Alternatively, place your own real-world data in data/)
 
 ```sh
-uv run collect --excitation chirp                # data/aliengo_sim/chirp_data.pt
-uv run collect --excitation step                 # data/aliengo_sim/step_data.pt
+uv run collect chirp                # generates data/aliengo_sim/chirp_data.pt
+uv run collect step                 # generates data/aliengo_sim/step_data.pt
 uv run view chirp/step              # watch it live in viser; --device cpu on a CPU
 ```
 
@@ -54,5 +54,5 @@ uv run view chirp/step              # watch it live in viser; --device cpu on a 
 ```sh
 uv run fit --stage 1                             # logs/pace/aliengo_sim/<time>/
 uv run fit --stage 2 --stage1-run logs/pace/aliengo_sim/<time>
-uv run show-ident [--stage 2] [--run <dir>]      # latest mean_*.pt of the newest (or given) run
+uv run results [-e step] [--run <dir>]           # latest mean_*.pt of the newest (or given) run
 ```

@@ -1,26 +1,27 @@
 # Author: Grigorii Sizikov
 # Licensed under the Apache License 2.0
 
-"""Print the latest CMA-ES mean of a fit run, stage 1 (PACE parameters) or stage 2 (motor constants)."""
+"""Print the latest CMA-ES mean of a fit run: chirp (stage 1, PACE parameters) or step (stage 2, motor constants)."""
 
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Annotated
 
 import torch
 import tyro
 
 from pace_mjlab import PROJECT_ROOT
 from pace_mjlab.config import aliengo_pace_cfg
+from pace_mjlab.excitation import ExcitationTypes
 
 
 @dataclass
 class Args:
     run: Path | None = None
-    """Run directory; defaults to the newest run of --stage."""
-    stage: Literal[1, 2] = 1
-    """Stage whose newest run is shown when --run is not given."""
+    """Run directory; defaults to the newest run of --excitation."""
+    excitation: Annotated[ExcitationTypes, tyro.conf.arg(aliases=("-e",))] = "chirp"
+    """Chirp (stage 1) or step (stage 2): whose newest run is shown when --run is not given."""
 
 
 def _latest_mean(run: Path) -> Path:
@@ -37,7 +38,7 @@ def main() -> None:
 
     if run is None:
         log_dir = PROJECT_ROOT / "logs" / "pace" / cfg.robot_name
-        if args.stage == 2:
+        if args.excitation == "step":
             log_dir = log_dir / "stage2"
         runs = sorted(p for p in log_dir.iterdir() if p.is_dir() and any(p.glob("mean_*.pt")))
         if not runs:

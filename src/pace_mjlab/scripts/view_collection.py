@@ -4,7 +4,7 @@
 """Watch the data-collection excitation (chirp or steps) live on one robot in the viser viewer."""
 
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Annotated, Any, cast
 
 import torch
 import tyro
@@ -22,7 +22,7 @@ from pace_mjlab.scripts.collect_data import SignalArgs, apply_ground_truth, exci
 class Args(SignalArgs):
     excitation: tyro.conf.Positional[ExcitationTypes]
     """Chirp (stage 1) or steps (stage 2)."""
-    device: str = "cuda"
+    device: Annotated[str, tyro.conf.arg(aliases=("-d",))] = "cuda"
 
 
 class TrajectoryPolicy:

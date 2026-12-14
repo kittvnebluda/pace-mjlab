@@ -6,7 +6,6 @@
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
 
 import matplotlib.pyplot as plt
 import torch
@@ -40,8 +39,7 @@ class SignalArgs:
 
 @dataclass(kw_only=True)
 class Args(SignalArgs):
-    excitation: Annotated[ExcitationTypes, tyro.conf.arg(aliases=("-e",))] = "chirp"
-    """Chirp (stage 1) or steps (stage 2)."""
+    excitation: tyro.conf.Positional[ExcitationTypes] = "chirp"
     num_envs: int = 1
     device: str = "cuda:0"
     plot: bool = False
