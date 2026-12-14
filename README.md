@@ -44,9 +44,9 @@ make sync-cpu  # CPU
 (Alternatively, place your own real-world data in data/)
 
 ```sh
-uv run collect-data --excitation chirp           # data/aliengo_sim/chirp_data.pt
-uv run collect-data --excitation step            # data/aliengo_sim/step_data.pt
-uv run view-collection chirp                     # or step: watch it live in viser, CPU; --device cuda:0 on a GPU
+uv run collect --excitation chirp                # data/aliengo_sim/chirp_data.pt
+uv run collect --excitation step                 # data/aliengo_sim/step_data.pt
+uv run view chirp/step              # watch it live in viser; --device cpu on a CPU
 ```
 
 ### 2. Run PACE parameter fitting

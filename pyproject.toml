@@ -15,10 +15,10 @@ dependencies = [
 ]
 
 [project.scripts]
-collect-data = "pace_mjlab.scripts.data_collection:main"
+collect = "pace_mjlab.scripts.collect_data:main"
 fit = "pace_mjlab.scripts.fit:main"
-show-ident = "pace_mjlab.scripts.show:main"
-view-collection = "pace_mjlab.scripts.view_collection:main"
+results = "pace_mjlab.scripts.results:main"
+view = "pace_mjlab.scripts.view_collection:main"
 
 [build-system]
 requires = ["uv_build>=0.11.21,<0.13.0"]

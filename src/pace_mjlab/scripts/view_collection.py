@@ -14,7 +14,7 @@ from mjlab.viewer import EnvProtocol, ViserPlayViewer
 from pace_mjlab.config import aliengo_pace_cfg
 from pace_mjlab.env_cfg import action_columns, make_env
 from pace_mjlab.joint_properties import write_joint_state_to_sim
-from pace_mjlab.scripts.data_collection import ExcitationTypes, SignalArgs, apply_ground_truth, excitation_trajectory
+from pace_mjlab.scripts.collect_data import ExcitationTypes, SignalArgs, apply_ground_truth, excitation_trajectory
 
 
 @dataclass(kw_only=True)
@@ -52,7 +52,7 @@ class TrajectoryPolicy:
         return self.actions
 
     def reset(self) -> None:
-        """Restart at the start pose of ``collect-data``; the viewer calls this after ``env.reset()``."""
+        """Restart at the start pose of ``collect``; the viewer calls this after ``env.reset()``."""
         self.step = 0
         write_joint_state_to_sim(self.robot, self.trajectory[0].unsqueeze(0) + self.bias, self.joint_ids)
 
