@@ -34,7 +34,7 @@ ExcitationTypes = Literal["chirp", "step"]
 class SignalArgs:
     min_frequency: float = 0.1
     """Minimum frequency of the chirp [Hz]."""
-    max_frequency: float = 10.0
+    max_frequency: float = 2.0
     """Maximum frequency of the chirp [Hz]."""
     duration: float = 20.0
     """Duration of the excitation signal [s]."""
@@ -46,6 +46,7 @@ class Args(SignalArgs):
     """Chirp (stage 1) or steps (stage 2)."""
     num_envs: int = 1
     device: str = "cuda:0"
+    plot: bool = False
 
 
 def apply_ground_truth(
@@ -75,7 +76,7 @@ def apply_ground_truth(
     # PD gains of the recording, in joint_order; the steps use their own gains
     if excitation == "step":
         kp = torch.full((len(joint_ids),), cfg.step.kp, device=device)
-        kd = torch.full((len(joint_ids),), cfg.step.kd, device=device)
+        kd = torch.as_tensor(cfg.step.kd, dtype=torch.float, device=device).expand(len(joint_ids)).clone()
         write_pd_gains(robot, kp, kd, joint_ids)
     return bias
 
@@ -272,4 +273,5 @@ def main() -> None:
     print(f"[INFO]: Saved {data_dir / f'{args.excitation}_data.pt'}")
 
     plot_path = PROJECT_ROOT / "logs" / "data_collection" / cfg.robot_name / args.excitation
-    plot_trajectories(t, pos_buffer, target_pos_buffer, joint_order, plot_path)
+    if args.plot:
+        plot_trajectories(t, pos_buffer, target_pos_buffer, joint_order, plot_path)

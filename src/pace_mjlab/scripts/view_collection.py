@@ -21,7 +21,7 @@ from pace_mjlab.scripts.data_collection import ExcitationTypes, SignalArgs, appl
 class Args(SignalArgs):
     excitation: tyro.conf.Positional[ExcitationTypes]
     """Chirp (stage 1) or steps (stage 2)."""
-    device: str = "cpu"
+    device: str = "cuda"
 
 
 class TrajectoryPolicy:
