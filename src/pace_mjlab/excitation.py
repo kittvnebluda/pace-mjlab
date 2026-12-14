@@ -3,8 +3,12 @@
 
 """Excitation signals for PACE data collection, normalized to [-1, 1] per sample."""
 
+from typing import Literal
+
 import torch
 from torch import pi
+
+ExcitationTypes = Literal["chirp", "step"]
 
 
 def chirp(t: torch.Tensor, f0: float, f1: float, duration: float) -> torch.Tensor:

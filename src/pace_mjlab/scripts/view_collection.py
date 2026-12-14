@@ -13,8 +13,9 @@ from mjlab.viewer import EnvProtocol, ViserPlayViewer
 
 from pace_mjlab.config import aliengo_pace_cfg
 from pace_mjlab.env_cfg import action_columns, make_env
+from pace_mjlab.excitation import ExcitationTypes
 from pace_mjlab.joint_properties import write_joint_state_to_sim
-from pace_mjlab.scripts.collect_data import ExcitationTypes, SignalArgs, apply_ground_truth, excitation_trajectory
+from pace_mjlab.scripts.collect_data import SignalArgs, apply_ground_truth, excitation_trajectory
 
 
 @dataclass(kw_only=True)

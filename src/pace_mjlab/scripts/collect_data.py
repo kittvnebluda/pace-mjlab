@@ -6,7 +6,7 @@
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import matplotlib.pyplot as plt
 import torch
@@ -24,10 +24,8 @@ from pace_mjlab.actuators import (
 )
 from pace_mjlab.config import PaceCfg, aliengo_pace_cfg
 from pace_mjlab.env_cfg import action_columns, make_env
-from pace_mjlab.excitation import chirp, steps
+from pace_mjlab.excitation import ExcitationTypes, chirp, steps
 from pace_mjlab.joint_properties import write_joint_properties_to_sim, write_joint_state_to_sim
-
-ExcitationTypes = Literal["chirp", "step"]
 
 
 @dataclass(kw_only=True)
