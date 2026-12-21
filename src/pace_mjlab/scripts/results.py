@@ -21,7 +21,7 @@ class Args:
     run: Path | None = None
     """Run directory; defaults to the newest run of --excitation."""
     excitation: Annotated[ExcitationTypes, tyro.conf.arg(aliases=("-e",))] = "chirp"
-    """Chirp (stage 1) or step (stage 2): whose newest run is shown when --run is not given."""
+    """Chirp (stage 1) or a step excitation (stage 2): whose newest run is shown when --run is not given."""
 
 
 def _latest_mean(run: Path) -> Path:
@@ -38,7 +38,7 @@ def main() -> None:
 
     if run is None:
         log_dir = PROJECT_ROOT / "logs" / "pace" / cfg.robot_name
-        if args.excitation == "step":
+        if args.excitation != "chirp":
             log_dir = log_dir / "stage2"
         runs = sorted(p for p in log_dir.iterdir() if p.is_dir() and any(p.glob("mean_*.pt")))
         if not runs:

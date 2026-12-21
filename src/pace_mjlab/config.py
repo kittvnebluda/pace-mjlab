@@ -27,6 +27,7 @@ class ChirpCfg:
 
     center: list[float]  # [rad]
     amplitude: list[float]  # [rad], sign sets the direction
+    fade: float = 1.0  # amplitude fade-in and fade-out, so the chirp starts and ends at the center [s]
 
 
 @dataclass
@@ -41,7 +42,7 @@ class StepCfg:
     amplitude: list[float]  # [rad]
     scales: list[float] = field(default_factory=lambda: [1.0, 0.4, 0.8, 0.6])
     hold: float = 1.0  # [s]
-    kp: float = 60.0  # P gain during the steps [N m/rad]
+    kp: float | list[float] = 60.0  # P gain during the steps, scalar or per joint [N m/rad]
     kd: float | list[float] = 2.0  # D gain during the steps, scalar or per joint [N m s/rad]
 
 
@@ -52,7 +53,7 @@ class EnvelopeCfg:
     Loss: J2 = 1/N sum_t ||q_t - q_t^sim||^2 + lam/N sum_t ||tau_t^est - tau_t^sim||^2.
     """
 
-    data_dir: str  # step data, relative to data/
+    data_dirs: list[str]  # step recordings, relative to data/, fitted together
     groups: dict[str, str]  # group name -> joint-name regex
     bounds_params: torch.Tensor  # (2 * groups, 2): c_omega per group [V s/rad], then c_tau per group [V/(N m)]
     lam: float = 1.0  # weight of the torque term [rad^2/(N m)^2]
@@ -77,6 +78,7 @@ class PaceCfg:
     bounds_params: torch.Tensor  # (4 * joints + 1, 2)
     chirp: ChirpCfg
     step: StepCfg
+    step_hip: StepCfg  # hip-only steps: the hips need their own gains to reach the envelope, see aliengo_pace_cfg
     envelope: EnvelopeCfg
     joint_limits: dict[str, tuple[float, float]]  # hardware position limits per joint regex [rad]
     synthetic: SyntheticParamsCfg = field(default_factory=SyntheticParamsCfg)
@@ -90,6 +92,12 @@ def mirrored_legs(right_leg: list[float]) -> list[float]:
         -by_type["hip"] if joint[1] == "L" and joint.endswith("_hip_joint") else by_type[joint.split("_")[1]]
         for joint in JOINT_ORDER
     ]
+
+
+def same_legs(leg: list[float]) -> list[float]:
+    """Per-joint values in ``JOINT_ORDER`` from one leg's [hip, thigh, calf], equal on all legs (e.g. gains)."""
+    by_type: dict[str, float] = dict(zip(("hip", "thigh", "calf"), leg, strict=True))
+    return [by_type[joint.split("_")[1]] for joint in JOINT_ORDER]
 
 
 def aliengo_pace_cfg() -> PaceCfg:
@@ -112,14 +120,27 @@ def aliengo_pace_cfg() -> PaceCfg:
             ".*_thigh_joint": (math.radians(-120.0), math.radians(240.0)),
             ".*_calf_joint": (math.radians(-159.0), math.radians(-37.0)),
         },
-        chirp=ChirpCfg(center=mirrored_legs([-0.35, 0.0, -1.7]), amplitude=mirrored_legs([0.6, 0.6, -0.8])),
+        # hip stays outward, thigh in [0.35, 0.85] and the step calf folds to ~-2.6 at most, so the legs and the
+        # motors-off falls clear the 1000 mm stand beam under the belly and its posts (step overshoot is ~0.35 rad)
+        chirp=ChirpCfg(center=mirrored_legs([-0.45, 0.6, -1.7]), amplitude=mirrored_legs([0.4, 0.25, -0.8])),
+        # Thigh and calf steps with the hip held: soft hip gains let the leg reactions swing the hip inward until
+        # the feet of the left and right legs collide, so the hip envelope comes from the separate step_hip run.
         step=StepCfg(
-            center=mirrored_legs([-0.35, 0.0, -1.7]),
-            amplitude=mirrored_legs([-0.6, 0.6, -0.8]),
-            kd=[1.5, 0.5, 0.5] * 4,
+            center=mirrored_legs([-0.45, 0.6, -1.7]),
+            amplitude=mirrored_legs([0.0, 0.25, -0.55]),
+            kp=75.0,  # 2 * 0.25 rad thigh jump still reaches the 35.3 N m effort limit
+            kd=same_legs([1.5, 0.5, 0.5]),  # hip damped so it stays outward, the feet stay >= ~0.29 m apart
+        ),
+        # Hip-only steps with thigh and calf held: a stiff, lightly damped hip reaches the torque-speed line, while
+        # the hip overshoot stays inside the +-1.222 limits and the feet stay >= ~0.14 m apart.
+        step_hip=StepCfg(
+            center=mirrored_legs([-0.5, 0.6, -1.7]),
+            amplitude=mirrored_legs([-0.15, 0.0, 0.0]),
+            kp=same_legs([250.0, 75.0, 75.0]),
+            kd=same_legs([0.6, 1.5, 1.5]),
         ),
         envelope=EnvelopeCfg(
-            data_dir="aliengo_sim/step_data.pt",
+            data_dirs=["aliengo_sim/step_data.pt", "aliengo_sim/step_hip_data.pt"],
             groups={"hip": ".*_hip_joint", "thigh": ".*_thigh_joint", "knee": ".*_calf_joint"},
             bounds_params=torch.tensor(
                 [

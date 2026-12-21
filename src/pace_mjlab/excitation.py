@@ -8,7 +8,7 @@ from typing import Literal
 import torch
 from torch import pi
 
-ExcitationTypes = Literal["chirp", "step"]
+ExcitationTypes = Literal["chirp", "step", "step_hip"]
 
 
 def chirp(t: torch.Tensor, f0: float, f1: float, duration: float) -> torch.Tensor:
@@ -22,3 +22,9 @@ def steps(t: torch.Tensor, hold: float, scales: list[float]) -> torch.Tensor:
     k = torch.floor(t / hold).to(torch.long)
     sign = 1.0 - 2.0 * (k % 2).to(t.dtype)
     return sign * torch.tensor(scales, dtype=t.dtype, device=t.device)[k % len(scales)]
+
+
+def smoothstep(x: torch.Tensor) -> torch.Tensor:
+    """0 for x <= 0, 1 for x >= 1, cubic with zero slope at both ends in between."""
+    x = x.clamp(0.0, 1.0)
+    return x * x * (3.0 - 2.0 * x)

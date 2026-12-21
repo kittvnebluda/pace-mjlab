@@ -21,7 +21,7 @@ from pace_mjlab.scripts.collect_data import SignalArgs, apply_ground_truth, exci
 @dataclass(kw_only=True)
 class Args(SignalArgs):
     excitation: tyro.conf.Positional[ExcitationTypes]
-    """Chirp (stage 1) or steps (stage 2)."""
+    """Chirp (stage 1), or thigh/calf steps or hip steps (stage 2)."""
     device: Annotated[str, tyro.conf.arg(aliases=("-d",))] = "cuda"
 
 

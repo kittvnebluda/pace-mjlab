@@ -21,9 +21,9 @@ from pace_mjlab.actuators import (
     read_delayed_effort,
     write_pd_gains,
 )
-from pace_mjlab.config import PaceCfg, aliengo_pace_cfg
+from pace_mjlab.config import PaceCfg, StepCfg, aliengo_pace_cfg
 from pace_mjlab.env_cfg import action_columns, make_env
-from pace_mjlab.excitation import ExcitationTypes, chirp, steps
+from pace_mjlab.excitation import ExcitationTypes, chirp, smoothstep, steps
 from pace_mjlab.joint_properties import write_joint_properties_to_sim, write_joint_state_to_sim
 
 
@@ -43,6 +43,15 @@ class Args(SignalArgs):
     num_envs: int = 1
     device: str = "cuda:0"
     plot: bool = False
+
+
+def step_cfg(cfg: PaceCfg, excitation: ExcitationTypes) -> StepCfg:
+    """The step settings of a step excitation."""
+    if excitation == "step":
+        return cfg.step
+    if excitation == "step_hip":
+        return cfg.step_hip
+    raise ValueError(f"{excitation} is not a step excitation")
 
 
 def apply_ground_truth(
@@ -70,9 +79,10 @@ def apply_ground_truth(
         actuator.reset()
 
     # PD gains of the recording, in joint_order; the steps use their own gains
-    if excitation == "step":
-        kp = torch.full((len(joint_ids),), cfg.step.kp, device=device)
-        kd = torch.as_tensor(cfg.step.kd, dtype=torch.float, device=device).expand(len(joint_ids)).clone()
+    if excitation != "chirp":
+        step = step_cfg(cfg, excitation)
+        kp = torch.as_tensor(step.kp, dtype=torch.float, device=device).expand(len(joint_ids)).clone()
+        kd = torch.as_tensor(step.kd, dtype=torch.float, device=device).expand(len(joint_ids)).clone()
         write_pd_gains(robot, kp, kd, joint_ids)
     return bias
 
@@ -80,15 +90,20 @@ def apply_ground_truth(
 def excitation_trajectory(
     cfg: PaceCfg, excitation: ExcitationTypes, signal_args: SignalArgs, dt: float, device: str
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Time and joint position targets in joint_order, shapes (num_steps,) and (num_steps, len(joint_order))."""
-    num_steps = int(signal_args.duration * (1 / dt))  # same rounding as duration * sample_rate
+    """Time and joint position targets in joint_order, shapes (num_steps,) and (num_steps, len(joint_order)).
+
+    The excitation starts at its center: the chirp fades in (and out), the steps hold the center for one ``hold``
+    before the first jump.
+    """
+    num_steps = int(signal_args.duration * (1 / dt))
     t = torch.linspace(0, signal_args.duration, steps=num_steps, device=device)
     if excitation == "chirp":
-        signal = chirp(t, signal_args.min_frequency, signal_args.max_frequency, signal_args.duration)
         shape = cfg.chirp
+        fade = smoothstep(t / shape.fade) * smoothstep((signal_args.duration - t) / shape.fade)
+        signal = fade * chirp(t, signal_args.min_frequency, signal_args.max_frequency, signal_args.duration)
     else:
-        signal = steps(t, cfg.step.hold, cfg.step.scales)
-        shape = cfg.step
+        shape = step_cfg(cfg, excitation)
+        signal = torch.where(t < shape.hold, torch.zeros_like(t), steps(t - shape.hold, shape.hold, shape.scales))
     center = torch.tensor(shape.center, device=device)
     amplitude = torch.tensor(shape.amplitude, device=device)
     return t, center.unsqueeze(0) + amplitude.unsqueeze(0) * signal.unsqueeze(-1)
@@ -217,6 +232,7 @@ def main() -> None:
     t, trajectory = excitation_trajectory(cfg, args.excitation, args, env.physics_dt, device)
     num_steps = len(t)
 
+    # spawn in the excitation's start pose (its center), so the recording is the excitation only
     write_joint_state_to_sim(robot, trajectory[0].unsqueeze(0) + bias, joint_ids)
 
     pos_buffer = torch.zeros(num_steps, num_joints, device=device)

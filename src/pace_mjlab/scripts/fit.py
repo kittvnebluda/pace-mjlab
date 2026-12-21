@@ -1,7 +1,11 @@
 # Author: Grigorii Sizikov
 # Licensed under the Apache License 2.0
 
-"""Fit PACE parameters with CMA-ES: stage 1 on chirp data, stage 2 (motor constants) on step data."""
+"""Fit PACE parameters with CMA-ES: stage 1 on chirp data, stage 2 (motor constants) on step data.
+
+Several recordings are played back to back in one evaluation: each starts from its measured first pose, with the
+delay buffers cleared and its own PD gains.
+"""
 
 import re
 from dataclasses import dataclass, field
@@ -28,8 +32,8 @@ class Args:
     """Stage 2: stage-1 run directory whose latest mean_*.pt is frozen."""
     num_envs: int = 4096
     """CMA-ES population size, one candidate per env."""
-    data: Path | None = None
-    """Data file to fit; defaults to data/aliengo_sim/chirp_data.pt (stage 1) or step_data.pt (stage 2)."""
+    data: list[Path] | None = None
+    """Data files to fit; default chirp_data.pt (stage 1), or step_data.pt and step_hip_data.pt (stage 2)."""
     cmaes: CMAESOptimizerCfg = field(default_factory=CMAESOptimizerCfg)
     device: str = "cuda:0"
 
@@ -47,7 +51,7 @@ def main() -> None:
 
     if args.stage == 1:
         params = PaceJointParams(cfg.bounds_params.to(device), joint_order)
-        data_file = PROJECT_ROOT / "data" / cfg.data_dir
+        data_files = [PROJECT_ROOT / "data" / cfg.data_dir]
         log_dir = PROJECT_ROOT / "logs" / "pace" / cfg.robot_name
         tau_weight = 0.0
     else:
@@ -61,32 +65,40 @@ def main() -> None:
             joint_order,
             torch.load(means[-1]).float(),
         )
-        data_file = PROJECT_ROOT / "data" / cfg.envelope.data_dir
+        data_files = [PROJECT_ROOT / "data" / d for d in cfg.envelope.data_dirs]
         log_dir = PROJECT_ROOT / "logs" / "pace" / cfg.robot_name / "stage2"
         tau_weight = cfg.envelope.lam
 
     if args.data is not None:
-        data_file = args.data
+        data_files = args.data
 
-    print(f"[INFO]: Fitting {data_file}")
+    print(f"[INFO]: Fitting {', '.join(str(f) for f in data_files)}")
 
-    data = torch.load(data_file)
-    if list(data.get("joint_order", joint_order)) != joint_order:
-        raise ValueError(f"{data_file} has joint order {data['joint_order']}, expected {joint_order}")
+    recordings = [torch.load(f) for f in data_files]
+    for data_file, recording in zip(data_files, recordings, strict=True):
+        if list(recording.get("joint_order", joint_order)) != joint_order:
+            raise ValueError(f"{data_file} has joint order {recording['joint_order']}, expected {joint_order}")
+    # the recordings back to back; the torque term of the loss (stage 2) needs the torque estimate
+    keys = ["time", "des_dof_pos", "dof_pos"] + (["tau_est"] if tau_weight else [])
+    data = {key: torch.cat([recording[key] for recording in recordings]) for key in keys}
+    lengths = [len(recording["time"]) for recording in recordings]
+    first_samples = [sum(lengths[:i]) for i in range(len(recordings))]
 
-    time_data = data["time"].to(device)
     target_dof_pos = data["des_dof_pos"].to(device)
     measured_dof_pos = data["dof_pos"].to(device)
-    # the torque term of the loss (stage 2) needs the torque estimate
     measured_tau = data["tau_est"].to(device) if tau_weight else None
-    # PD gains used during the recording, if stored (older chirp files keep the actuator config gains)
-    if "kp" in data:
-        write_pd_gains(robot, data["kp"].to(device), data["kd"].to(device), sim_joint_ids)
 
-    initial_dof_pos = measured_dof_pos[0, :].unsqueeze(0).repeat(env.num_envs, 1)
-
-    time_steps = time_data.shape[0]
+    time_steps = target_dof_pos.shape[0]
     sim_dt = env.physics_dt
+
+    def start_recording(index: int) -> None:
+        """Gains of recording ``index`` and its measured first pose, with the delay buffers cleared."""
+        recording = recordings[index]
+        # PD gains used during the recording, if stored (older chirp files keep the actuator config gains)
+        if "kp" in recording:
+            write_pd_gains(robot, recording["kp"].to(device), recording["kd"].to(device), sim_joint_ids)
+        initial_dof_pos = measured_dof_pos[first_samples[index], :].unsqueeze(0).repeat(env.num_envs, 1)
+        opt.update_simulator(env, robot, sim_joint_ids, initial_dof_pos)
 
     opt = CMAESOptimizer(
         params=params,
@@ -104,11 +116,11 @@ def main() -> None:
     )
 
     env.reset()
-    opt.update_simulator(env, robot, sim_joint_ids, initial_dof_pos)
-
     actions = torch.zeros(env.num_envs, env.action_manager.total_action_dim, device=device)
     counter = 0
     while True:
+        if counter in first_samples:
+            start_recording(first_samples.index(counter))
         with torch.inference_mode():
             opt.tell(
                 robot.data.joint_pos[:, sim_joint_ids],
@@ -121,7 +133,7 @@ def main() -> None:
             counter += 1
             if counter % 400 == 0:
                 print(
-                    f"[INFO]: Step {counter * sim_dt:.1f} / {time_data[-1]:.1f} seconds"
+                    f"[INFO]: Step {counter * sim_dt:.1f} / {time_steps * sim_dt:.1f} seconds"
                     f" ({counter / time_steps * 100:.1f} %)"
                 )
             if counter >= time_steps:
@@ -131,6 +143,5 @@ def main() -> None:
                 if opt.finished():
                     break
                 env.reset()
-                opt.update_simulator(env, robot, sim_joint_ids, initial_dof_pos)
     opt.close()
     env.close()
