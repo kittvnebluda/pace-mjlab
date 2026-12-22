@@ -39,7 +39,7 @@ class SignalArgs:
 
 @dataclass(kw_only=True)
 class Args(SignalArgs):
-    excitation: tyro.conf.Positional[ExcitationTypes] = "chirp"
+    excitation: tyro.conf.Positional[ExcitationTypes] = ExcitationTypes.CHIRP
     num_envs: int = 1
     device: str = "cuda:0"
     plot: bool = False
@@ -47,9 +47,9 @@ class Args(SignalArgs):
 
 def step_cfg(cfg: PaceCfg, excitation: ExcitationTypes) -> StepCfg:
     """The step settings of a step excitation."""
-    if excitation == "step":
-        return cfg.step
-    if excitation == "step_hip":
+    if excitation == ExcitationTypes.STEP_THIGH_CALF:
+        return cfg.step_thigh_calf
+    if excitation == ExcitationTypes.STEP_HIP:
         return cfg.step_hip
     raise ValueError(f"{excitation} is not a step excitation")
 
@@ -79,7 +79,7 @@ def apply_ground_truth(
         actuator.reset()
 
     # PD gains of the recording, in joint_order; the steps use their own gains
-    if excitation != "chirp":
+    if excitation != ExcitationTypes.CHIRP:
         step = step_cfg(cfg, excitation)
         kp = torch.as_tensor(step.kp, dtype=torch.float, device=device).expand(len(joint_ids)).clone()
         kd = torch.as_tensor(step.kd, dtype=torch.float, device=device).expand(len(joint_ids)).clone()
@@ -97,7 +97,7 @@ def excitation_trajectory(
     """
     num_steps = int(signal_args.duration * (1 / dt))
     t = torch.linspace(0, signal_args.duration, steps=num_steps, device=device)
-    if excitation == "chirp":
+    if excitation == ExcitationTypes.CHIRP:
         shape = cfg.chirp
         fade = smoothstep(t / shape.fade) * smoothstep((signal_args.duration - t) / shape.fade)
         signal = fade * chirp(t, signal_args.min_frequency, signal_args.max_frequency, signal_args.duration)
@@ -205,7 +205,7 @@ def plot_trajectories(
 
 
 def main() -> None:
-    args = tyro.cli(Args)
+    args = tyro.cli(Args, config=(tyro.conf.EnumChoicesFromValues,))  # excitations by value, e.g. step_hip
     cfg = aliengo_pace_cfg()
     env = make_env(args.num_envs, args.device)
     device = env.device

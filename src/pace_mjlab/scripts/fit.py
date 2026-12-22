@@ -34,7 +34,7 @@ class Args:
     num_envs: int = 4096
     """CMA-ES population size, one candidate per env."""
     data: list[Path] | None = None
-    """Data files to fit; default chirp_data.pt (stage 1), or step_data.pt and step_hip_data.pt (stage 2)."""
+    """Data files to fit; default chirp_data.pt (stage 1), or step_thigh_calf_data.pt and step_hip_data.pt (stage 2)."""
     c_omega: dict[str, float] = field(default_factory=dict)
     """Stage 1: back-EMF constant per joint group (hip, thigh, calf) in place of the robot default [V s/rad], e.g.
     ``--c-omega calf 1.0`` raises the knee no-load speed from 27 / 1.45 = 18.6 to 27 rad/s, so that fast chirps do not

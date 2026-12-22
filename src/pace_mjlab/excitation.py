@@ -3,12 +3,18 @@
 
 """Excitation signals for PACE data collection, normalized to [-1, 1] per sample."""
 
-from typing import Literal
+from enum import StrEnum
 
 import torch
 from torch import pi
 
-ExcitationTypes = Literal["chirp", "step", "step_hip"]
+
+class ExcitationTypes(StrEnum):
+    """Excitations of the data collection; the value names the data file, ``<value>_data.pt``."""
+
+    CHIRP = "chirp"
+    STEP_THIGH_CALF = "step_thigh_calf"
+    STEP_HIP = "step_hip"
 
 
 def chirp(t: torch.Tensor, f0: float, f1: float, duration: float) -> torch.Tensor:

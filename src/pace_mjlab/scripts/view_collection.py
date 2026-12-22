@@ -59,7 +59,7 @@ class TrajectoryPolicy:
 
 
 def main() -> None:
-    args = tyro.cli(Args)
+    args = tyro.cli(Args, config=(tyro.conf.EnumChoicesFromValues,))  # excitations by value, e.g. step_hip
     cfg = aliengo_pace_cfg()
     env = make_env(1, args.device)
     robot: Entity = env.scene["robot"]

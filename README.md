@@ -45,8 +45,9 @@ make sync-cpu  # CPU
 
 ```sh
 uv run collect chirp                # generates data/aliengo_sim/chirp_data.pt
-uv run collect step                 # generates data/aliengo_sim/step_data.pt
-uv run view chirp/step              # watch it live in viser; --device cpu on a CPU
+uv run collect step_thigh_calf      # generates data/aliengo_sim/step_thigh_calf_data.pt
+uv run collect step_hip             # generates data/aliengo_sim/step_hip_data.pt
+uv run view <excitation>            # watch it live in viser; --device cpu on a CPU
 ```
 
 ### 2. Run PACE parameter fitting
@@ -54,5 +55,5 @@ uv run view chirp/step              # watch it live in viser; --device cpu on a 
 ```sh
 uv run fit --stage 1                             # logs/pace/aliengo_sim/<time>/
 uv run fit --stage 2 --stage1-run logs/pace/aliengo_sim/<time>
-uv run results [-e step] [--run <dir>]           # latest mean_*.pt of the newest (or given) run
+uv run results [-e step_thigh_calf] [--run <dir>]  # latest mean_*.pt of the newest (or given) run
 ```
