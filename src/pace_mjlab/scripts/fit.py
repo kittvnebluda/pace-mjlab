@@ -22,6 +22,7 @@ from pace_mjlab.config import CMAESOptimizerCfg, aliengo_pace_cfg
 from pace_mjlab.env_cfg import action_columns, make_env
 from pace_mjlab.optim import CMAESOptimizer
 from pace_mjlab.optim.parameterization import EnvelopeParams, PaceJointParams
+from pace_mjlab.recording import load_recording
 from pace_mjlab.robot import c_omega_per_joint
 
 
@@ -34,7 +35,8 @@ class Args:
     num_envs: int = 4096
     """CMA-ES population size, one candidate per env."""
     data: list[Path] | None = None
-    """Data files to fit; default chirp_data.pt (stage 1), or step_thigh_calf_data.pt and step_hip_data.pt (stage 2)."""
+    """Data files to fit, .pt or real-robot .csv with a <stem>.toml sidecar; default chirp_data.pt (stage 1), or
+    step_thigh_calf_data.pt and step_hip_data.pt (stage 2)."""
     c_omega: dict[str, float] = field(default_factory=dict)
     """Stage 1: back-EMF constant per joint group (hip, thigh, calf) in place of the robot default [V s/rad], e.g.
     ``--c-omega calf 1.0`` raises the knee no-load speed from 27 / 1.45 = 18.6 to 27 rad/s, so that fast chirps do not
@@ -81,7 +83,7 @@ def main() -> None:
 
     print(f"[INFO]: Fitting {', '.join(str(f) for f in data_files)}")
 
-    recordings = [torch.load(f) for f in data_files]
+    recordings = [load_recording(f) for f in data_files]
     for data_file, recording in zip(data_files, recordings, strict=True):
         if list(recording.get("joint_order", joint_order)) != joint_order:
             raise ValueError(f"{data_file} has joint order {recording['joint_order']}, expected {joint_order}")
