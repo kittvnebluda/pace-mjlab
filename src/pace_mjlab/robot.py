@@ -4,6 +4,7 @@
 """Fixed-base Unitree Aliengo with PACE DC motor actuators, matching pace-sim2real's ``Isaac-Pace-Aliengo-v0``."""
 
 import mujoco
+import torch
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 from unitree_aliengo_mjlab.unitree_aliengo.aliengo_constants import ALIENGO_XML
 
@@ -29,6 +30,18 @@ PEAK_TORQUE = {"hip": 35.278, "thigh": 35.278, "calf": 44.4}
 # Motor constants at 27 V: the synthetic ground truth, fixed in stage 1 and fitted in stage 2.
 C_OMEGA = {"hip": 1.15, "thigh": 0.80, "calf": 1.45}  # [V s/rad]
 C_TAU = {"hip": 0.60, "thigh": 0.55, "calf": 0.25}  # [V/(N m)]
+
+
+def c_omega_per_joint(joint_order: list[str], overrides: dict[str, float]) -> torch.Tensor:
+    """Back-EMF constant of each joint in ``joint_order``: ``C_OMEGA`` with some groups replaced [V s/rad].
+
+    The group of a joint is the middle of its name, e.g. ``calf`` for ``FR_calf_joint``.
+    """
+    unknown = set(overrides) - set(C_OMEGA)
+    if unknown:
+        raise ValueError(f"Unknown joint groups {sorted(unknown)}, expected some of {list(C_OMEGA)}")
+    values = {**C_OMEGA, **overrides}
+    return torch.tensor([values[name.split("_")[1]] for name in joint_order])
 
 
 def get_spec() -> mujoco.MjSpec:

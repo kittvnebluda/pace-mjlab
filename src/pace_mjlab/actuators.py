@@ -52,6 +52,13 @@ def write_envelope(entity: Entity, c_tau: torch.Tensor, c_omega: torch.Tensor, j
         actuator.update_envelope(c_tau[:, columns], c_omega[:, columns])
 
 
+def write_c_omega(entity: Entity, c_omega: torch.Tensor, joint_ids: torch.Tensor) -> None:
+    """Set the back-EMF constants alone, shape (num_envs, len(joint_order)); the torque constants stay."""
+    for actuator, columns in actuator_groups(entity, joint_ids):
+        assert actuator.velocity_limit_motor is not None
+        actuator.velocity_limit_motor[:] = actuator.cfg.v_bus / c_omega[:, columns]
+
+
 def read_delayed_effort(entity: Entity, joint_ids: torch.Tensor) -> torch.Tensor:
     """Torque applied to the joints in the last step (after clip and delay), shape (num_envs, len(joint_order))."""
     effort = torch.zeros((entity.data.joint_pos.shape[0], joint_ids.shape[0]), device=joint_ids.device)

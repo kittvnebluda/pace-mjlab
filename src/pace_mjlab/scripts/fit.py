@@ -17,11 +17,12 @@ import tyro
 from mjlab.entity import Entity
 
 from pace_mjlab import PROJECT_ROOT
-from pace_mjlab.actuators import read_delayed_effort, write_pd_gains
+from pace_mjlab.actuators import read_delayed_effort, write_c_omega, write_pd_gains
 from pace_mjlab.config import CMAESOptimizerCfg, aliengo_pace_cfg
 from pace_mjlab.env_cfg import action_columns, make_env
 from pace_mjlab.optim import CMAESOptimizer
 from pace_mjlab.optim.parameterization import EnvelopeParams, PaceJointParams
+from pace_mjlab.robot import c_omega_per_joint
 
 
 @dataclass
@@ -34,12 +35,18 @@ class Args:
     """CMA-ES population size, one candidate per env."""
     data: list[Path] | None = None
     """Data files to fit; default chirp_data.pt (stage 1), or step_data.pt and step_hip_data.pt (stage 2)."""
+    c_omega: dict[str, float] = field(default_factory=dict)
+    """Stage 1: back-EMF constant per joint group (hip, thigh, calf) in place of the robot default [V s/rad], e.g.
+    ``--c-omega calf 1.0`` raises the knee no-load speed from 27 / 1.45 = 18.6 to 27 rad/s, so that fast chirps do not
+    reach a speed line the real motor does not have. Stage 2 fits c_omega itself."""
     cmaes: CMAESOptimizerCfg = field(default_factory=CMAESOptimizerCfg)
     device: str = "cuda:0"
 
 
 def main() -> None:
     args = tyro.cli(Args)
+    if args.c_omega and args.stage != 1:
+        raise ValueError("--c-omega is for stage 1; stage 2 fits c_omega.")
     cfg = aliengo_pace_cfg()
     env = make_env(args.num_envs, args.device)
     device = env.device
@@ -116,6 +123,10 @@ def main() -> None:
     )
 
     env.reset()
+    if args.c_omega:  # actuator resets keep it
+        c_omega = c_omega_per_joint(joint_order, args.c_omega).to(device)
+        write_c_omega(robot, c_omega.unsqueeze(0).repeat(env.num_envs, 1), sim_joint_ids)
+        print(f"[INFO]: c_omega {args.c_omega} V s/rad in place of the robot defaults")
     actions = torch.zeros(env.num_envs, env.action_manager.total_action_dim, device=device)
     counter = 0
     while True:
