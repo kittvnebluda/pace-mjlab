@@ -37,7 +37,7 @@ ssync:
 	rsync -avhz \
 		--exclude '/.git*' --exclude '/.venv/' --exclude '__pycache__/' --exclude '*.py[oc]' \
 		--exclude '/.pytest_cache/' --exclude '/.ruff_cache/' --exclude '/typings/' \
-		--exclude '/data/' --exclude '/logs/' --exclude '/tests/' --exclude '/scripts/' \
+		--exclude '/logs/' --exclude '/tests/' \
 		--exclude '/MUJOCO_LOG.TXT' --exclude '/AGENTS.md' --exclude '/CLAUDE.md' --exclude '/TODO.md' \
 		--exclude '/LICENSE' --exclude '/NOTICE' \
 		./ ${SYNC_PATH}
