@@ -15,6 +15,23 @@ from torch.utils.tensorboard import SummaryWriter as TensorboardSummaryWriter
 from .parameterization import EnvelopeParams, PaceJointParams
 
 
+def make_run_dir(root: str | os.PathLike, now: datetime) -> str:
+    """Create and return a new run directory ``root/YY_MM_DD_hh-mm-ss``, with ``_1``, ``_2``, ... appended if taken.
+
+    Each name is claimed by creating it, so fits started in the same second never share a directory.
+    """
+    os.makedirs(root, exist_ok=True)
+    base = os.path.join(root, now.strftime("%y_%m_%d_%H-%M-%S"))
+    path, n = base, 0
+    while True:
+        try:
+            os.mkdir(path)
+            return path
+        except FileExistsError:
+            n += 1
+            path = f"{base}_{n}"
+
+
 class CMAESOptimizer:
     def __init__(
         self,
@@ -44,11 +61,7 @@ class CMAESOptimizer:
         assert bounds is not None
         self._timer_start = datetime.now()  # timer for logging purposes
 
-        # create log_dir in YY_MM_DD_hh-mm-ss format
-        folder_time = datetime.now().strftime("%y_%m_%d_%H-%M-%S")
-        # create string with time and date
-        log_dir = os.path.join(log_dir, folder_time)
-        os.makedirs(log_dir, exist_ok=True)
+        log_dir = make_run_dir(log_dir, datetime.now())
         self.writer = TensorboardSummaryWriter(log_dir=log_dir)
         torch.save(
             {
