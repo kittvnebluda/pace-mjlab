@@ -4,7 +4,7 @@
 """Fit PACE parameters with CMA-ES: stage 1 on chirp data, stage 2 (motor constants) on step data.
 
 Several recordings are played back to back in one evaluation: each starts from its measured first pose, with the
-delay buffers cleared and its own PD gains.
+delay buffers cleared, its own PD gains and its base tilted to the measured roll and pitch (level if not recorded).
 """
 
 import re
@@ -15,6 +15,7 @@ from typing import Literal
 import torch
 import tyro
 from mjlab.entity import Entity
+from mjlab.utils.lab_api.math import quat_from_euler_xyz
 
 from pace_mjlab import PROJECT_ROOT
 from pace_mjlab.actuators import read_delayed_effort, write_c_omega, write_pd_gains
@@ -43,6 +44,24 @@ class Args:
     reach a speed line the real motor does not have. Stage 2 fits c_omega itself."""
     cmaes: CMAESOptimizerCfg = field(default_factory=CMAESOptimizerCfg)
     device: str = "cuda:0"
+
+
+def write_base_tilt(robot: Entity, imu_rpy: torch.Tensor | None) -> None:
+    """Tilt the fixed base to the roll and pitch of ``imu_rpy`` [rad], or level it if None.
+
+    The base hangs from a mocap body, so only its orientation changes; yaw is dropped, as it does not turn gravity in
+    the base frame. The IMU site has the trunk's orientation, so roll and pitch apply to the trunk as measured.
+    """
+    mocap_id = robot.data.indexing.mocap_id
+    if mocap_id is None:
+        raise ValueError("The robot's base is not a mocap body, so it cannot be tilted.")
+    pos = robot.data.data.mocap_pos[:, mocap_id]
+    roll, pitch = (0.0, 0.0) if imu_rpy is None else (float(imu_rpy[0]), float(imu_rpy[1]))
+    angles = torch.tensor([roll, pitch, 0.0], device=pos.device)
+    quat = quat_from_euler_xyz(angles[0:1], angles[1:2], angles[2:3]).expand(pos.shape[0], 4)
+    # explicit env ids: with None, mjlab's write_mocap_pose assigns (N, 1, 7) slices into (N, 7)
+    env_ids = torch.arange(pos.shape[0], device=pos.device)
+    robot.write_mocap_pose_to_sim(torch.cat([pos, quat], dim=-1), env_ids)
 
 
 def main() -> None:
@@ -87,6 +106,11 @@ def main() -> None:
     for data_file, recording in zip(data_files, recordings, strict=True):
         if list(recording.get("joint_order", joint_order)) != joint_order:
             raise ValueError(f"{data_file} has joint order {recording['joint_order']}, expected {joint_order}")
+        if "imu_rpy" in recording:
+            roll, pitch = (float(a) for a in recording["imu_rpy"][:2])
+            print(f"[INFO]: {data_file.name}: base roll {roll:+.4f} rad, pitch {pitch:+.4f} rad")
+        else:
+            print(f"[INFO]: {data_file.name}: no imu_rpy, base level")
     # the recordings back to back; the torque term of the loss (stage 2) needs the torque estimate
     keys = ["time", "des_dof_pos", "dof_pos"] + (["tau_est"] if tau_weight else [])
     data = {key: torch.cat([recording[key] for recording in recordings]) for key in keys}
@@ -101,8 +125,9 @@ def main() -> None:
     sim_dt = env.physics_dt
 
     def start_recording(index: int) -> None:
-        """Gains of recording ``index`` and its measured first pose, with the delay buffers cleared."""
+        """Gains of recording ``index``, its base tilt and measured first pose, with the delay buffers cleared."""
         recording = recordings[index]
+        write_base_tilt(robot, recording.get("imu_rpy"))
         # PD gains used during the recording, if stored (older chirp files keep the actuator config gains)
         if "kp" in recording:
             write_pd_gains(robot, recording["kp"].to(device), recording["kd"].to(device), sim_joint_ids)
