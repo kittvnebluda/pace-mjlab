@@ -11,7 +11,21 @@ Same model, order of operations and delay semantics as pace-sim2real's ``PaceDCM
 3. Delay the clipped torque by a fixed number of physics steps per env.
 
 mjlab's own delay (``delay_*_lag``) acts on the commands before the PD, a different model, so it must stay off.
-mjlab's ``EntityData.encoder_bias`` (``q + b``, observations only) is not used.
+
+Torque delay (here), the feedback is delayed too::
+
+    q* ──► PD ──► clip ──► [delay d] ──► joint
+           ▲                               │
+           └─────────── q, q̇ ──────────────┘
+
+Command delay (mjlab), only the target is delayed::
+
+    q* ──► [delay d] ──► PD ──► clip ──► joint
+                         ▲                 │
+                         └───── q, q̇ ──────┘
+
+mjlab's ``EntityData.encoder_bias`` is not used here. It has the opposite sign (``q + b``) and shifts observations and
+``JointPositionAction`` targets, so keep it at zero with this actuator, or the offsets stack.
 """
 
 from __future__ import annotations
