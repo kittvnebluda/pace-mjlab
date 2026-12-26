@@ -53,3 +53,13 @@ Follow **Conventional Commits** (`type(scope): subject`).
 2. **Isolate changes:** Separate mechanical edits (format/rename) and `docs`/`chore` from behavioral `feat`/`fix`.
 3. **Selective staging:** Always stage specific files (`git add <file>` or `-p`); never `git add -A`.
 4. **On-demand only:** Only commit when explicitly asked; never bundle extra unrequested edits.
+
+<!-- BACKLOG.MD GUIDELINES START -->
+<!-- backlog.md-instructions-version: 1.57.4 -->
+## Backlog.md
+
+This project uses Backlog.md for tasks (plans, acceptance criteria, Q&A), drafts, milestones, docs and project decisions.
+
+- `backlog agent-instructions` — Start here for Backlog work.
+- `backlog <command> --help` — Commands and options (record changes via CLI only).
+<!-- BACKLOG.MD GUIDELINES END -->
