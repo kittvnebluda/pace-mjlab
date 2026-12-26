@@ -11,7 +11,7 @@ from pace_mjlab.recording import JOINT_SIGNALS, load_recording
 from pace_mjlab.robot import JOINT_ORDER
 
 
-def _write_recording(tmp_path: Path, signals: tuple[str, ...] = JOINT_SIGNALS) -> Path:
+def _write_recording(tmp_path: Path, signals: tuple[str, ...] = JOINT_SIGNALS, extra_toml: str = "") -> Path:
     """Two ticks, columns shuffled (tau_est first), value of signal s, joint j, tick i = 100 s + j + i / 10."""
     names = [f"{signal}/{joint}" for signal in reversed(signals) for joint in JOINT_ORDER]
     rows = [
@@ -25,7 +25,7 @@ def _write_recording(tmp_path: Path, signals: tuple[str, ...] = JOINT_SIGNALS) -
     kd = ", ".join(["2.0"] * len(JOINT_ORDER))
     joints = ", ".join(f'"{joint}"' for joint in JOINT_ORDER)
     csv_path.with_suffix(".toml").write_text(
-        f'excitation = "chirp"\nduration = 20.0\njoint_order = [{joints}]\nkp = [{kp}]\nkd = [{kd}]\n'
+        f'excitation = "chirp"\nduration = 20.0\njoint_order = [{joints}]\nkp = [{kp}]\nkd = [{kd}]\n' + extra_toml
     )
     return csv_path
 
@@ -42,6 +42,12 @@ def test_load_csv_recording(tmp_path: Path) -> None:
     torch.testing.assert_close(recording["kd"], torch.full((len(JOINT_ORDER),), 2.0))
     assert recording["excitation"] == ExcitationTypes.CHIRP
     assert recording["joint_order"] == list(JOINT_ORDER)
+    assert "imu_rpy" not in recording  # older sidecars have no orientation
+
+
+def test_load_csv_recording_imu_rpy(tmp_path: Path) -> None:
+    recording = load_recording(_write_recording(tmp_path, extra_toml="imu_rpy = [0.04, -0.01, 1.5]  # comment\n"))
+    torch.testing.assert_close(recording["imu_rpy"], torch.tensor([0.04, -0.01, 1.5]))
 
 
 def test_load_csv_recording_missing_column(tmp_path: Path) -> None:

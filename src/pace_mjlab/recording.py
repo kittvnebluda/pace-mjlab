@@ -5,7 +5,8 @@
 
 A ``.csv`` recording has a header row and one row per control tick: ``time``, then ``dof_pos/<joint>``,
 ``des_dof_pos/<joint>``, ``dof_vel/<joint>`` and ``tau_est/<joint>`` per joint. Its sidecar ``<stem>.toml`` holds
-``excitation``, ``joint_order``, ``kp`` and ``kd``; other keys are ignored.
+``excitation``, ``joint_order``, ``kp`` and ``kd``, and optionally ``imu_rpy``, the base roll, pitch and yaw [rad]
+at the run start (recordings from 2026-12-23 on); other keys are ignored.
 """
 
 import csv
@@ -42,7 +43,7 @@ def load_csv_recording(path: Path, sidecar: Path | None = None) -> dict[str, Any
     """A real-robot ``.csv`` recording and its sidecar (default ``<stem>.toml``), columns selected by header name.
 
     Returns float32 tensors ``time`` (N,), ``dof_pos``, ``des_dof_pos``, ``dof_vel``, ``tau_est`` (N, 12), ``kp``,
-    ``kd`` (12,), and ``excitation`` and ``joint_order``.
+    ``kd`` (12,), ``imu_rpy`` (3,) if the sidecar has it, and ``excitation`` and ``joint_order``.
     """
     sidecar = path.with_suffix(".toml") if sidecar is None else sidecar
     if not sidecar.is_file():
@@ -53,6 +54,8 @@ def load_csv_recording(path: Path, sidecar: Path | None = None) -> dict[str, Any
     if missing_keys:
         raise ValueError(f"{sidecar} misses keys {missing_keys}")
     joint_order = [str(name) for name in meta["joint_order"]]
+    if "imu_rpy" in meta and len(meta["imu_rpy"]) != 3:
+        raise ValueError(f"{sidecar}: imu_rpy has {len(meta['imu_rpy'])} values, expected roll, pitch, yaw")
     for key in ("kp", "kd"):
         if len(meta[key]) != len(joint_order):
             raise ValueError(f"{sidecar}: {key} has {len(meta[key])} values, joint_order has {len(joint_order)}")
@@ -82,6 +85,8 @@ def load_csv_recording(path: Path, sidecar: Path | None = None) -> dict[str, Any
         recording[signal] = columns([f"{signal}/{joint}" for joint in joint_order])
     recording["kp"] = torch.tensor(meta["kp"], dtype=torch.float32)
     recording["kd"] = torch.tensor(meta["kd"], dtype=torch.float32)
+    if "imu_rpy" in meta:
+        recording["imu_rpy"] = torch.tensor(meta["imu_rpy"], dtype=torch.float32)
     recording["excitation"] = ExcitationTypes(meta["excitation"])
     recording["joint_order"] = joint_order
     return recording
