@@ -2,9 +2,11 @@
 # Author: Filip Bjelonic
 # Licensed under the Apache License 2.0
 # Ported to mjlab from pace-sim2real: the simulator writes take the env and the entity; type fixes.
+# The CMA-ES mean runs in one extra env so that every saved mean has a score; no per-candidate trajectories are kept.
 
 from __future__ import annotations
 
+import csv
 import os
 from datetime import datetime
 
@@ -33,6 +35,14 @@ def make_run_dir(root: str | os.PathLike, now: datetime) -> str:
 
 
 class CMAESOptimizer:
+    """CMA-ES over ``population_size`` candidates, one per env, plus the current mean in one extra env.
+
+    The simulator needs ``num_envs = population_size + 1`` envs: rows ``0..population_size - 1`` are the CMA-ES
+    samples, the last row is the mean they were drawn from. Only the samples are told to CMA-ES, and only they enter
+    the min/max scores and the convergence check. ``mean_NNN.pt`` is the mean evaluated in iteration NNN, with its score
+    in ``mean_scores.csv``.
+    """
+
     def __init__(
         self,
         params: PaceJointParams | EnvelopeParams,
@@ -90,15 +100,16 @@ class CMAESOptimizer:
 
         self.scores_counter = 0
         self.iteration_counter = 0
+        self.population_size = population_size
+        self.num_envs = population_size + 1  # the samples, then the mean
 
-        self.scores = torch.zeros(population_size, device=device)
+        self.scores = torch.zeros(self.num_envs, device=device)
         self.scores_buffer = torch.zeros((max_iteration, population_size), device=device)
-        self.sim_dof_pos_buffer = torch.zeros(
-            (population_size, data["dof_pos"].shape[0], len(joint_order)), device=device
-        )
+        self.mean_scores_buffer = torch.zeros(max_iteration, device=device)
 
-        self.params = torch.zeros((population_size, bounds.shape[0]), device=device)
+        self.params = torch.zeros((self.num_envs, bounds.shape[0]), device=device)
         self.sim_params = torch.zeros_like(self.params)
+        self._evaluated_mean = self.sim_params[-1].clone()  # sim units, the mean simulated in the last iteration
         if save_optimization_process:
             self.sim_params_buffer = torch.zeros((max_iteration, population_size, bounds.shape[0]), device=device)
 
@@ -113,27 +124,35 @@ class CMAESOptimizer:
         self.scores += torch.sum(
             torch.square(sim_dof_pos - real_dof_pos - self.params_layout.encoder_bias(self.sim_params)), dim=1
         )
-        self.sim_dof_pos_buffer[:, self.scores_counter, :] = sim_dof_pos
         self.scores_counter += 1
 
     def tell_torque(self, sim_tau, real_tau):
         """Torque term of the loss, lambda * (tau_est - tau_sim)^2 per sample; call once per tell."""
         self.scores += self.tau_weight * torch.sum(torch.square(real_tau - sim_tau), dim=1)
 
+    @property
+    def sample_scores(self) -> torch.Tensor:
+        """Scores of the CMA-ES samples, without the mean."""
+        return self.scores[: self.population_size]
+
+    @property
+    def mean_score(self) -> torch.Tensor:
+        """Score of the mean the samples were drawn from."""
+        return self.scores[self.population_size]
+
     def evolve(self):
         self.scores /= self.scores_counter
-        self.scores_buffer[self.iteration_counter, :] = self.scores
+        self.scores_buffer[self.iteration_counter, :] = self.sample_scores
+        self.mean_scores_buffer[self.iteration_counter] = self.mean_score
+        self._evaluated_mean = self.sim_params[-1].clone()
         if self.save_optimization_process:
-            self.sim_params_buffer[self.iteration_counter, :, :] = self.sim_params
+            self.sim_params_buffer[self.iteration_counter, :, :] = self.sim_params[: self.population_size]
         solutions = []
-        for i in range(self.optimizer.population_size):
-            solutions.append((self.params[i].cpu().numpy(), self.scores[i].item()))
+        for i in range(self.population_size):
+            solutions.append((self.params[i].cpu().numpy(), self.sample_scores[i].item()))
         self.optimizer.tell(solutions)
         if self.save_interval > 0 and self.iteration_counter % self.save_interval == 0:
-            self.save_checkpoint(
-                self._params_to_sim_params(torch.tensor(self.optimizer._mean, device=self.device)),
-                self.iteration_counter,
-            )
+            self.save_checkpoint(self.iteration_counter)
         self._print_iteration()
 
         self._reset_population()
@@ -151,30 +170,29 @@ class CMAESOptimizer:
         ) / self.scores_buffer[self.iteration_counter - 1, :].min()
         finished = finished or (self.epsilon is not None and diff_score < self.epsilon)
         if finished:
-            print("CMA-ES optimization finished.")
-            self.save_checkpoint(
-                self._params_to_sim_params(torch.tensor(self.optimizer._mean, device=self.device)),
-                self.iteration_counter - 1,
-                finished=True,
-            )
+            print("CMA-ES optimization finished.", flush=True)
+            self.save_checkpoint(self.iteration_counter - 1, finished=True)
         return finished
 
     def _reset_population(self):
-        for i in range(self.optimizer.population_size):
+        for i in range(self.population_size):
             self.params[i, :] = torch.tensor(self.optimizer.ask(), device=self.device)
+        # the mean, kept inside the bounds like the samples (CMA-ES does not bound its mean)
+        self.params[-1, :] = torch.tensor(self.optimizer.mean, device=self.device).clamp(-1.0, 1.0)
         self.sim_params = self._params_to_sim_params(self.params)
 
     def update_simulator(self, env, entity, joint_ids, initial_position):
         self.params_layout.apply(env, entity, joint_ids, initial_position, self.sim_params)
 
     def _print_iteration(self):
-        min_score = torch.min(self.scores)
-        max_score = torch.max(self.scores)
-        min_index = torch.argmin(self.scores)
+        min_score = torch.min(self.sample_scores)
+        max_score = torch.max(self.sample_scores)
+        min_index = torch.argmin(self.sample_scores)
         print("Max score: ", max_score.item())
         print("Min score: ", min_score.item(), " at index: ", min_index.item())
+        print("Mean score: ", self.mean_score.item())
         self.params_layout.print_best(self.sim_params, int(min_index.item()))
-        print(f"Elapsed time: {(datetime.now() - self._timer_start).total_seconds():.1f} seconds")
+        print(f"Elapsed time: {(datetime.now() - self._timer_start).total_seconds():.1f} seconds", flush=True)
         self._timer_start = datetime.now()
         self._log()
 
@@ -190,20 +208,26 @@ class CMAESOptimizer:
         return self._params_to_sim_params(best_params)
 
     def _log(self):
-        min_score, min_score_index = torch.min(self.scores, dim=0)
-        max_score, _ = torch.max(self.scores, dim=0)
-        self.params_layout.log(self.writer, self.sim_params, int(min_score_index.item()), self.iteration_counter)
+        min_score, min_score_index = torch.min(self.sample_scores, dim=0)
+        max_score, _ = torch.max(self.sample_scores, dim=0)
+        samples = self.sim_params[: self.population_size]
+        self.params_layout.log(self.writer, samples, int(min_score_index.item()), self.iteration_counter)
 
         self.writer.add_scalar("0_Episode/score", min_score.item(), self.iteration_counter)
+        self.writer.add_scalar("0_Episode/mean_score", self.mean_score.item(), self.iteration_counter)
         self.writer.add_scalar("0_Episode/max_score", max_score.item(), self.iteration_counter)
         self.writer.add_scalar("0_Episode/diff_score", (max_score - min_score) / min_score, self.iteration_counter)
 
-    def save_checkpoint(self, mean, iteration, finished=False):
-        min_index = torch.argmin(self.scores_buffer[iteration, :])
-        best_traj = self.sim_dof_pos_buffer[min_index].detach().clone()
-        best_traj = best_traj.cpu()
-        torch.save(best_traj, os.path.join(self.writer.log_dir, "best_trajectory.pt"))
-        torch.save(mean, os.path.join(self.writer.log_dir, "mean_" + f"{iteration:03}" + ".pt"))
+    def save_checkpoint(self, iteration, finished=False):
+        """Save the mean evaluated in ``iteration`` as ``mean_NNN.pt``, and every mean score so far as a CSV."""
+        torch.save(self._evaluated_mean.cpu(), os.path.join(self.writer.log_dir, "mean_" + f"{iteration:03}" + ".pt"))
+        with open(os.path.join(self.writer.log_dir, "mean_scores.csv"), "w", newline="") as f:
+            rows = csv.writer(f)
+            rows.writerow(["iteration", "mean_score", "best_sample_score", "mean_saved"])
+            for i in range(iteration + 1):
+                saved = (self.save_interval > 0 and i % self.save_interval == 0) or (finished and i == iteration)
+                best = self.scores_buffer[i].min().item()
+                rows.writerow([i, f"{self.mean_scores_buffer[i].item():.6e}", f"{best:.6e}", int(saved)])
         if finished and self.save_optimization_process:
             torch.save(
                 {

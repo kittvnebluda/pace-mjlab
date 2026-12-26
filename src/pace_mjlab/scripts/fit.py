@@ -33,7 +33,7 @@ class Args:
     stage1_run: Path | None = None
     """Stage 2: stage-1 run directory whose latest mean_*.pt is frozen."""
     num_envs: int = 4096
-    """CMA-ES population size, one candidate per env."""
+    """CMA-ES population size, one candidate per env; the fit runs one more env for the CMA-ES mean."""
     data: list[Path] | None = None
     """Data files to fit, .pt or real-robot .csv with a <stem>.toml sidecar; default chirp_data.pt (stage 1), or
     step_thigh_calf_data.pt and step_hip_data.pt (stage 2)."""
@@ -50,7 +50,7 @@ def main() -> None:
     if args.c_omega and args.stage != 1:
         raise ValueError("--c-omega is for stage 1; stage 2 fits c_omega.")
     cfg = aliengo_pace_cfg()
-    env = make_env(args.num_envs, args.device)
+    env = make_env(args.num_envs + 1, args.device)  # the candidates, then the mean
     device = env.device
     robot: Entity = env.scene["robot"]
 
@@ -111,7 +111,7 @@ def main() -> None:
 
     opt = CMAESOptimizer(
         params=params,
-        population_size=env.num_envs,
+        population_size=args.num_envs,
         log_dir=log_dir,
         joint_order=joint_order,
         max_iteration=args.cmaes.max_iteration,
@@ -147,7 +147,8 @@ def main() -> None:
             if counter % 400 == 0:
                 print(
                     f"[INFO]: Step {counter * sim_dt:.1f} / {time_steps * sim_dt:.1f} seconds"
-                    f" ({counter / time_steps * 100:.1f} %)"
+                    f" ({counter / time_steps * 100:.1f} %)",
+                    flush=True,
                 )
             if counter >= time_steps:
                 print("[INFO]: Reached the end of the trajectory, exiting.")
