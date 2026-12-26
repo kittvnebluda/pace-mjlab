@@ -34,6 +34,8 @@ cpu = ["torch>=2.7.0"]
 venvPath = "."
 venv = ".venv"
 ignore = ["./typings"]
+# setting exclude drops the pyright defaults, so they are repeated here
+exclude = ["**/node_modules", "**/__pycache__", "**/.*", "logs"]
 stubPath = "typings"
 
 [tool.ruff]
