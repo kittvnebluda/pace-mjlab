@@ -23,7 +23,7 @@ from pace_mjlab.config import CMAESOptimizerCfg, aliengo_pace_cfg
 from pace_mjlab.env_cfg import action_columns, make_env
 from pace_mjlab.optim import CMAESOptimizer
 from pace_mjlab.optim.parameterization import EnvelopeParams, PaceJointParams
-from pace_mjlab.recording import load_recording
+from pace_mjlab.recording import find_recordings, load_recording
 from pace_mjlab.robot import c_omega_per_joint
 
 
@@ -36,7 +36,8 @@ class Args:
     num_envs: int = 4096
     """CMA-ES population size, one candidate per env; the fit runs one more env for the CMA-ES mean."""
     data: list[Path] | None = None
-    """Data files to fit, .pt or real-robot .csv with a <stem>.toml sidecar; default chirp_data.pt (stage 1), or
+    """Folders or files to fit; a folder stands for all recordings directly in it. A recording is a .pt or a real-robot
+    .csv (.csv.part if interrupted) with a <stem>.toml sidecar. Default chirp_data.pt (stage 1), or
     step_thigh_calf_data.pt and step_hip_data.pt (stage 2)."""
     c_omega: dict[str, float] = field(default_factory=dict)
     """Stage 1: back-EMF constant per joint group (hip, thigh, calf) in place of the robot default [V s/rad], e.g.
@@ -98,7 +99,7 @@ def main() -> None:
         tau_weight = cfg.envelope.lam
 
     if args.data is not None:
-        data_files = args.data
+        data_files = find_recordings(args.data)
 
     print(f"[INFO]: Fitting {', '.join(str(f) for f in data_files)}")
 

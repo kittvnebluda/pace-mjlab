@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from pace_mjlab.excitation import ExcitationTypes
-from pace_mjlab.recording import JOINT_SIGNALS, load_recording
+from pace_mjlab.recording import JOINT_SIGNALS, find_recordings, load_recording
 from pace_mjlab.robot import JOINT_ORDER
 
 
@@ -64,3 +64,19 @@ def test_load_partial_recording_drops_the_cut_row(tmp_path: Path) -> None:
 
     recording = load_recording(part)
     torch.testing.assert_close(recording["time"], torch.tensor([0.0, 0.002]))
+
+
+def test_find_recordings_expands_folders(tmp_path: Path) -> None:
+    folder = tmp_path / "train"
+    folder.mkdir()
+    for name in ("step_1.csv", "chirp_1.csv.part", "chirp_1.toml", "chirp_0.csv", "chirp_0.toml", "sim.pt"):
+        (folder / name).touch()
+    single = tmp_path / "extra.csv"
+
+    expected = [folder / name for name in ("chirp_0.csv", "chirp_1.csv.part", "sim.pt", "step_1.csv")]
+    assert find_recordings([folder, single]) == [*expected, single]
+
+
+def test_find_recordings_empty_folder(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="No recordings"):
+        find_recordings([tmp_path])

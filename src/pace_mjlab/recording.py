@@ -26,6 +26,23 @@ JOINT_SIGNALS = ("dof_pos", "des_dof_pos", "dof_vel", "tau_est")
 PARTIAL_SUFFIX = ".csv.part"
 """A recording the real-robot recorder was still writing when it died, with its sidecar ``<stem>.toml``."""
 
+RECORDING_SUFFIXES = (".pt", ".csv", PARTIAL_SUFFIX)
+"""File name endings :func:`load_recording` reads."""
+
+
+def find_recordings(paths: list[Path]) -> list[Path]:
+    """``paths`` with each folder replaced by the recordings directly in it, sorted by name; files are kept as given."""
+    files: list[Path] = []
+    for path in paths:
+        if not path.is_dir():
+            files.append(path)
+            continue
+        found = sorted(p for p in path.iterdir() if p.is_file() and p.name.endswith(RECORDING_SUFFIXES))
+        if not found:
+            raise FileNotFoundError(f"No recordings ({', '.join(RECORDING_SUFFIXES)}) in {path}")
+        files.extend(found)
+    return files
+
 
 def load_recording(path: Path) -> dict[str, Any]:
     """The recording at ``path`` in the dict shape ``collect`` saves; ``.csv`` is read with its ``.toml`` sidecar.
