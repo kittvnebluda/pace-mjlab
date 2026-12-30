@@ -21,16 +21,16 @@ uv run ruff format
 uv run ruff check --fix
 ```
 
-Common commands are bundled into a Makefile for convenience.
+Common commands are bundled into a justfile for convenience.
 
 ```sh
-make format     # Format and lint
-make type       # Type-check
-make check      # make format && make type
-make test       # Run the full test suite
+just format     # Format and lint
+just type       # Type-check
+just check      # just format && just type
+just test       # Run the full test suite
 ```
 
-Always run `make check` before committing. This runs formatting, linting,
+Always run `just check` before committing. This runs formatting, linting,
 and type checking. Do not commit code that fails type checking.
 
 ## Commits

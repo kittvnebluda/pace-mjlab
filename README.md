@@ -32,9 +32,9 @@ cd pace-mjlab
 ### 3. Sync packages
 
 ```sh
-make sync      # CUDA 13.0
+just sync      # CUDA 13.0
 # or
-make sync-cpu  # CPU
+just sync-cpu  # CPU
 ```
 
 ## 🐾 Run
